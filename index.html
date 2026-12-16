@@ -1,0 +1,706 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Doodlecade — Draw it. Say the rules. Play it.</title>
+<meta name="description" content="Sketch a maze, say the rules, and instantly play the game you just invented.">
+<style>
+:root{--bg:#070812;--panel:#111126;--panel2:#171733;--ink:#f4f4ff;--muted:#a7a7c9;--cyan:#2ee6ff;--pink:#ff4fd8;--yellow:#ffe45e;--green:#51ff9e;--red:#ff4d5e;--line:#2a2a55}
+*{box-sizing:border-box}
+body{margin:0;font-family:Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;background:radial-gradient(900px 500px at 15% -10%,#26306e 0,transparent 60%),radial-gradient(800px 500px at 90% 0,#4a145e 0,transparent 55%),var(--bg);color:var(--ink)}
+a{color:var(--cyan)}
+.wrap{max-width:1180px;margin:0 auto;padding:28px 18px 56px}
+header{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+.logo{font-size:30px;font-weight:900;letter-spacing:.5px}
+.logo span{color:var(--cyan)}
+.badge{border:1px solid var(--line);background:#ffffff10;padding:8px 12px;border-radius:999px;color:var(--muted);font-size:13px}
+h1{font-size:clamp(38px,6vw,72px);line-height:.98;margin:34px 0 14px;max-width:850px}
+h1 .a{color:var(--cyan)} h1 .b{color:var(--pink)} h1 .c{color:var(--yellow)}
+.sub{color:var(--muted);font-size:19px;max-width:760px;line-height:1.55}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:28px 0}
+.step{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:18px;padding:18px}
+.step b{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--cyan);color:#06121a;margin-bottom:10px}
+.step:nth-child(2) b{background:var(--pink);color:#fff}.step:nth-child(3) b{background:var(--yellow);color:#201a00}
+.step h3{margin:4px 0 6px}.step p{margin:0;color:var(--muted);line-height:1.45}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start}
+.card{background:#0d0d20e8;border:1px solid var(--line);border-radius:22px;padding:18px;box-shadow:0 24px 60px #0008}
+.card h2{margin:0 0 6px;font-size:22px}.hint{color:var(--muted);margin:0 0 14px;line-height:1.45}
+canvas{width:100%;height:auto;display:block;border-radius:16px;background:#090918;border:1px solid #34346a;touch-action:none}
+canvas:focus-visible,button:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+button{appearance:none;border:1px solid var(--line);background:#1b1b3d;color:var(--ink);padding:10px 14px;border-radius:999px;font-weight:700;cursor:pointer}
+button:hover{border-color:var(--cyan)}button.active{background:var(--cyan);color:#06121a;border-color:var(--cyan)}
+button.primary{background:linear-gradient(90deg,var(--cyan),var(--pink));color:#fff;border:0;font-size:16px;padding:13px 20px}
+button.warn.active{background:var(--red);color:#fff;border-color:var(--red)}
+textarea{width:100%;min-height:86px;resize:vertical;border-radius:14px;border:1px solid var(--line);background:#090918;color:var(--ink);padding:13px;font:inherit;line-height:1.45}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.chip{font-size:13px;padding:7px 10px}
+.feedback{font-size:14px;line-height:1.55;margin-top:10px;display:grid;gap:6px}
+.feedback .ok{color:var(--green)}
+.feedback .applied{color:var(--cyan)}
+.feedback .unsupported{color:var(--yellow)}
+.feedback .dirty{color:#ffb84d;font-weight:700}
+.hud{display:flex;gap:14px;flex-wrap:wrap;color:var(--muted);margin:12px 0}.hud b{color:var(--ink)}
+.dpad{display:grid;grid-template-columns:56px 56px 56px;gap:8px;justify-content:center;margin-top:14px}
+.dpad button{height:52px;font-size:20px;padding:0;touch-action:none;user-select:none;-webkit-user-select:none}.dpad .up{grid-column:2}.dpad .left{grid-column:1}.dpad .down{grid-column:2}.dpad .right{grid-column:3}
+.status{font-size:18px;font-weight:800;min-height:26px;margin-top:12px}.status.win{color:var(--yellow)}
+.share{display:flex;gap:8px;margin-top:12px}.share input{flex:1;min-width:0;border-radius:999px;border:1px solid var(--line);background:#090918;color:var(--muted);padding:10px 13px}
+footer{color:var(--muted);margin-top:34px;line-height:1.6}
+@media(max-width:860px){.grid,.steps{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><div class="logo">Doodle<span>cade</span></div><div class="badge">Built for GPT-6.3 Astra Challenge · Dec 18 launch</div></header>
+<h1><span class="a">Draw it.</span><br><span class="b">Say the rules.</span><br><span class="c">Play it.</span></h1>
+<p class="sub">Sketch a maze below, describe how it should play, and Doodlecade turns your doodle into a playable arcade game in seconds. No code. Just a sketch and a sentence.</p>
+
+<section class="steps" aria-label="How it works">
+<div class="step"><b>1</b><h3>Draw the maze</h3><p>Use your mouse or finger. Cyan lines become walls, red lines become danger. Walls win where lines overlap.</p></div>
+<div class="step"><b>2</b><h3>Say the rules</h3><p>Try “collect 5 stars, avoid 2 enemies, get the key to open the door, fast.” Negations work too: “no enemies, 0 stars, not fast.”</p></div>
+<div class="step"><b>3</b><h3>Play &amp; share</h3><p>Hold WASD, arrow keys, or touch buttons to move. Replay and share links reproduce the exact same level.</p></div>
+</section>
+
+<main class="grid">
+<section class="card">
+<h2>1 · Sketch</h2><p class="hint">Draw walls. Leave a path from the green start corner to the flag in the opposite corner.</p>
+<canvas id="sketch" width="720" height="480" aria-label="Maze sketch canvas"></canvas>
+<div class="toolbar">
+<button id="brushWall" class="active">✏️ Wall</button>
+<button id="brushHazard" class="warn">🔴 Danger line</button>
+<button id="brushErase">🧽 Eraser</button>
+<button id="example">✨ Example maze</button>
+<button class="template" data-template="spiral">🌀 Spiral template</button>
+<button class="template" data-template="zigzag">⚡ Zigzag template</button>
+<button class="template" data-template="fortress">🏰 Fortress template</button>
+<button id="daily">📅 Today's challenge</button>
+<button id="clear">Clear</button>
+</div>
+<h2>2 · Rules</h2>
+<label for="rules" class="hint">Describe the rules in one sentence</label>
+<textarea id="rules">Collect 5 stars, avoid 2 enemies, don't touch the red lines, get the key to open the door, normal speed</textarea>
+<div class="chips">
+<button class="chip" data-rule="Collect 3 stars, slow and relaxing">😌 Chill · 3 stars</button>
+<button class="chip" data-rule="Collect 8 stars, avoid 3 enemies, don't touch the red lines, fast">🔥 Chaos · 8 stars</button>
+<button class="chip" data-rule="Collect 5 stars, get the key to open the door, avoid 1 enemy">🗝️ Key quest</button>
+<button class="chip" data-rule="No enemies, 0 stars, no key, not fast">🕊️ Peaceful · no enemies</button>
+</div>
+<div class="toolbar">
+<button id="mic">🎙️ Say the rules</button>
+<button id="make" class="primary">▶ Make my game</button>
+</div>
+<div class="feedback" role="status">
+<div id="recognized" class="ok"></div>
+<div id="applied" class="applied"></div>
+<div id="unsupported" class="unsupported"></div>
+<div id="dirty" class="dirty"></div>
+</div>
+</section>
+
+<section class="card">
+<h2>3 · Play</h2><p class="hint">Collect every star, grab the key if your rules ask for one, then reach the flag. The timer starts on your first move.</p>
+<canvas id="game" width="720" height="480" tabindex="0" aria-label="Playable game canvas. Use arrow keys or WASD to move."></canvas>
+<div class="hud"><span>⭐ Stars <b id="score">0/0</b></span><span>🗝️ Key <b id="keyState">—</b></span><span>💀 Hits <b id="hits">0</b></span><span>⏱️ Time <b id="time">0.0s</b></span></div>
+<div id="status" class="status">Draw something, then press “Make my game”.</div>
+<div class="toolbar"><button id="restart">↻ Replay (same level)</button><button id="shuffle">🎲 Shuffle layout</button><button id="shareBtn">🔗 Copy share link</button><button id="cardBtn">🖼️ Download share card</button><button id="resultBtn">📋 Copy result</button></div>
+<div class="share"><input id="shareLink" readonly placeholder="Your share link will appear here"></div>
+<div class="dpad" aria-label="Touch controls">
+<button class="up" data-dir="up">↑</button><button class="left" data-dir="left">←</button><button class="down" data-dir="down">↓</button><button class="right" data-dir="right">→</button>
+</div>
+</section>
+</main>
+<footer>Doodlecade runs entirely in your browser with a deterministic rule compiler: every rule it claims to understand is listed above the game, and anything it cannot do yet is called out instead of silently ignored. Next: GPT-6.3 Astra watches the sketch and listens to the rules at the same time, then generates richer game configs — themes, characters, physics and win conditions — from the same doodle.</footer>
+</div>
+
+<script>
+"use strict";
+const COLS=24, ROWS=16, CELL=30;
+const START={x:1,y:1}, GOAL={x:22,y:14};
+const SPEEDS={
+  slow:{playerMoveMs:240,enemyMoveMs:950,label:"slow"},
+  normal:{playerMoveMs:170,enemyMoveMs:620,label:"normal"},
+  fast:{playerMoveMs:110,enemyMoveMs:380,label:"fast"}
+};
+function nowMs(){return (typeof performance!=="undefined"&&performance.now)?performance.now():Date.now();}
+
+/* ---------- Rule compiler: text -> validated config + honest feedback ---------- */
+const UNSUPPORTED_RULES=[
+  [/fly|flying|飞/, "flying"],
+  [/gravity|重力/, "gravity changes"],
+  [/jump|跳跃|跳/, "jumping"],
+  [/shoot|laser|gun|射击|开枪/, "shooting"],
+  [/teleport|portal|传送/, "teleporting"],
+  [/invisible|隐身/, "invisibility"],
+  [/dark|fog|vision|黑暗|迷雾|视野/, "limited vision / darkness"],
+  [/boss|头目/, "a boss fight"],
+  [/countdown|time limit|timer|倒计时|限时/, "a countdown timer"],
+  [/lives|extra life|几条命|生命值/, "multiple lives"],
+  [/water|swim|游泳|水里/, "water / swimming"],
+  [/spooky|scary|恐怖/, "a spooky theme"]
+];
+function compileRules(text){
+  const t=(text||"").toLowerCase();
+  const recognized=[],unsupported=[];
+  const num=(re)=>{const m=t.match(re);return m?parseInt(m[1],10):null;};
+
+  // Stars — negation / zero first, so "no stars" and "0 stars" really mean zero.
+  let stars;
+  if(/\b(no|zero|without)\s+(stars?)\b|不要星|没有星|零颗星|0\s*颗星/.test(t)){stars=0;recognized.push("no stars");}
+  else{
+    const n=num(/(\d+)\s*(?:颗|个)?\s*(?:stars?|星星|星)/);
+    if(n!==null){stars=n;recognized.push(n+" star"+(n===1?"":"s"));}
+    else if(/stars?|星星/.test(t)){stars=5;recognized.push("stars (default 5)");}
+    else stars=5;
+  }
+
+  // Enemies — negation first.
+  let enemies;
+  if(/\b(no|zero|without)\s+(enemies|enemy|monsters?)\b|不要敌人|没有敌人|无敌人|不要怪/.test(t)){enemies=0;recognized.push("no enemies");}
+  else{
+    const n=num(/(\d+)\s*(?:个|只)?\s*(?:enemies|enemy|monsters?|敌人|怪)/);
+    if(n!==null){enemies=n;recognized.push(n+" enem"+(n===1?"y":"ies"));}
+    else if(/enemies|enemy|monsters?|敌人|怪/.test(t)){enemies=2;recognized.push("enemies (default 2)");}
+    else enemies=0;
+  }
+
+  // Hazard — "don't touch the red lines" means hazards ON; only explicit
+  // removal ("no red lines", "without danger") turns them off.
+  let hazard=false;
+  if(/\b(no|without|remove)\s+(red|danger|hazards?)\b|不要红线|没有红线|不要危险|无危险/.test(t)){hazard=false;recognized.push("no danger lines");}
+  else if(/red|danger|hazard|红线|危险/.test(t)){hazard=true;recognized.push("red danger lines hurt");}
+
+  // Key / door — negation first.
+  let key=false;
+  if(/\b(no|without)\s+(key|door|lock)\b|不要钥匙|没有钥匙|无钥匙|不要门/.test(t)){key=false;recognized.push("no key / door");}
+  else if(/key|door|lock|钥匙|开门/.test(t)){key=true;recognized.push("key unlocks the exit");}
+
+  // Speed — negated speed first, so "not fast" never speeds anything up.
+  let speedKey="normal";
+  const notFast=/\bnot\s+(too\s+)?fast\b|don't\s+make\s+it\s+fast|不要太快|别太快|不太快/.test(t);
+  const notSlow=/\bnot\s+(too\s+)?slow\b|不要太慢|别太慢/.test(t);
+  if(/slow|relax|chill|慢一点|慢速|放松/.test(t)&&!notSlow){speedKey="slow";recognized.push("slow speed");}
+  else if(notFast){speedKey="normal";recognized.push("not fast (normal speed)");}
+  else if(/fast|quick|speedy|快一点|快速|加速/.test(t)){speedKey="fast";recognized.push("fast speed");}
+  else if(/normal speed|正常速度/.test(t)){recognized.push("normal speed");}
+
+  for(const [re,label] of UNSUPPORTED_RULES)if(re.test(t))unsupported.push(label);
+  if(t.trim()&&recognized.length===0&&unsupported.length===0)
+    unsupported.push("that phrasing (try: stars, enemies, red lines, key, fast/slow)");
+
+  const config=validateConfig({stars,enemies,hazard,key,
+    playerMoveMs:SPEEDS[speedKey].playerMoveMs,
+    enemyMoveMs:SPEEDS[speedKey].enemyMoveMs,
+    speedLabel:speedKey});
+  return {config,recognized,unsupported};
+}
+function validateConfig(c){
+  const clamp=(v,lo,hi,d)=>Number.isFinite(v)?Math.max(lo,Math.min(hi,Math.round(v))):d;
+  return {
+    stars:clamp(c.stars,0,20,5),
+    enemies:clamp(c.enemies,0,10,0),
+    hazard:!!c.hazard,
+    key:!!c.key,
+    playerMoveMs:clamp(c.playerMoveMs,60,600,170),
+    enemyMoveMs:clamp(c.enemyMoveMs,150,2000,620),
+    speedLabel:["slow","normal","fast"].includes(c.speedLabel)?c.speedLabel:"normal"
+  };
+}
+// Back-compat wrapper: same shape the old parser returned, plus feedback.
+function parseRules(text){
+  const {config,recognized,unsupported}=compileRules(text);
+  return {...config,speed:config.speedLabel==="fast"?1.7:config.speedLabel==="slow"?0.65:1,recognized,unsupported};
+}
+
+/* ---------- Geometry / level building ---------- */
+function distToSegment(px,py,x1,y1,x2,y2){
+  const dx=x2-x1,dy=y2-y1,len2=dx*dx+dy*dy||1;
+  let u=((px-x1)*dx+(py-y1)*dy)/len2;u=Math.max(0,Math.min(1,u));
+  const x=x1+u*dx,y=y1+u*dy;return Math.hypot(px-x,py-y);
+}
+function rasterize(strokes){
+  const walls=new Set(), hazards=new Set();
+  for(let x=0;x<COLS;x++){walls.add(x+",0");walls.add(x+","+(ROWS-1));}
+  for(let y=0;y<ROWS;y++){walls.add("0,"+y);walls.add((COLS-1)+","+y);}
+  for(const s of strokes){
+    const target=s.type==="hazard"?hazards:walls;
+    const pts=s.points;
+    for(let i=0;i<pts.length;i++){
+      const a=pts[i],b=pts[Math.min(i+1,pts.length-1)];
+      const minX=Math.max(1,Math.floor((Math.min(a.x,b.x)-18)/CELL));
+      const maxX=Math.min(COLS-2,Math.floor((Math.max(a.x,b.x)+18)/CELL));
+      const minY=Math.max(1,Math.floor((Math.min(a.y,b.y)-18)/CELL));
+      const maxY=Math.min(ROWS-2,Math.floor((Math.max(a.y,b.y)+18)/CELL));
+      for(let gy=minY;gy<=maxY;gy++)for(let gx=minX;gx<=maxX;gx++){
+        if(distToSegment(gx*CELL+CELL/2,gy*CELL+CELL/2,a.x,a.y,b.x,b.y)<24)target.add(gx+","+gy);
+      }
+    }
+  }
+  for(const p of [START,GOAL])for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
+    const cx=p.x+dx,cy=p.y+dy;
+    if(cx<=0||cy<=0||cx>=COLS-1||cy>=ROWS-1)continue; // keep border walls
+    walls.delete(cx+","+cy);hazards.delete(cx+","+cy);
+  }
+  // Wall wins: a danger line crossing a wall never erases the wall.
+  for(const w of walls)hazards.delete(w);
+  return {walls,hazards};
+}
+function reachable(walls,blocked){
+  const seen=new Set([START.x+","+START.y]),q=[START];
+  while(q.length){const c=q.shift();
+    for(const d of [[1,0],[-1,0],[0,1],[0,-1]]){
+      const n={x:c.x+d[0],y:c.y+d[1]},k=n.x+","+n.y;
+      if(n.x<0||n.y<0||n.x>=COLS||n.y>=ROWS||seen.has(k)||walls.has(k)||(blocked&&blocked.has(k)))continue;
+      seen.add(k);q.push(n);
+    }}
+  return seen;
+}
+// Safe = reachable without stepping on a hazard or through the locked exit.
+function safeReachable(walls,hazards,exitLocked){
+  const blocked=new Set(hazards);
+  if(exitLocked)blocked.add(GOAL.x+","+GOAL.y);
+  return reachable(walls,blocked);
+}
+function goalApproachable(safe){
+  return [[1,0],[-1,0],[0,1],[0,-1]].some(d=>safe.has((GOAL.x+d[0])+","+(GOAL.y+d[1])));
+}
+function buildLevel(strokes,ruleTextOrConfig,seed){
+  const compiled=(ruleTextOrConfig&&typeof ruleTextOrConfig==="object"&&"stars" in ruleTextOrConfig)
+    ?{config:validateConfig(ruleTextOrConfig),recognized:[],unsupported:[]}
+    :compileRules(ruleTextOrConfig||"");
+  const config=compiled.config;
+  let {walls,hazards}=rasterize(strokes||[]);
+  if(!config.hazard)hazards=new Set();
+  let carved=0;
+  let safe=safeReachable(walls,hazards,config.key);
+  if(!goalApproachable(safe)){
+    // Carve a guaranteed L-shaped path so every doodle stays playable,
+    // and report how many cells had to change.
+    const carve=(x,y)=>{const k=x+","+y;if(walls.has(k)||hazards.has(k))carved++;walls.delete(k);hazards.delete(k);};
+    for(let x=START.x;x<=GOAL.x;x++)carve(x,START.y);
+    for(let y=START.y;y<=GOAL.y;y++)carve(GOAL.x,y);
+    safe=safeReachable(walls,hazards,config.key);
+  }
+  let rng=(seed??1234567)>>>0;
+  const rand=()=>{rng=(rng*1664525+1013904223)>>>0;return rng/4294967296;};
+  // Placement pool: only safely-reachable cells. Prefer cells away from
+  // spawn, relax the distance only if the sketch leaves too little room.
+  const pool=(minDist)=>[...safe].map(k=>k.split(",").map(Number)).filter(([x,y])=>
+    !(x===START.x&&y===START.y)&&!(x===GOAL.x&&y===GOAL.y)&&
+    Math.abs(x-START.x)+Math.abs(y-START.y)>minDist);
+  let cells=pool(3);
+  const needed=config.stars+config.enemies+(config.key?1:0);
+  if(cells.length<needed)cells=pool(1);
+  if(cells.length<needed)cells=pool(0);
+  const take=()=>{if(!cells.length)return null;return cells.splice(Math.floor(rand()*cells.length),1)[0];};
+  // Key first: a locked exit without a reachable key would be unwinnable.
+  let key=null,door=null,generationError=null;
+  if(config.key){
+    const k=take();
+    if(k){key={x:k[0],y:k[1],got:false};door={x:GOAL.x,y:GOAL.y,open:false};}
+    else generationError="No safe cell for the key, so the exit was left unlocked.";
+  }
+  const stars=[];for(let i=0;i<config.stars;i++){const c=take();if(c)stars.push({x:c[0],y:c[1],got:false});}
+  const enemies=[];
+  for(let i=0;i<config.enemies;i++){const c=take();if(c)enemies.push({x:c[0],y:c[1],dir:rand()>.5?1:-1,tick:0});}
+  return {
+    rules:config,recognized:compiled.recognized,unsupported:compiled.unsupported,
+    seed:(seed??1234567)>>>0,walls,hazards,stars,key,door,enemies,
+    actual:{stars:stars.length,enemies:enemies.length,key:!!key},
+    carved,generationError,
+    player:{...START},hits:0,won:false,
+    startedAt:null,finishedAt:null,elapsedMs:0,
+    invulnerableUntil:0,flashUntil:0,lastHitReason:null
+  };
+}
+function elapsedMs(level,now){
+  if(level.won)return level.elapsedMs;
+  if(level.startedAt===null)return 0;
+  return Math.max(0,(now??nowMs())-level.startedAt);
+}
+function hit(level,reason){
+  level.hits++;level.player={...START};
+  level.lastHitReason=reason||"hazard";
+  const now=nowMs();
+  level.invulnerableUntil=now+800;
+  level.flashUntil=now+220;
+  return "hit";
+}
+function tryMove(level,dx,dy){
+  if(level.won)return "won";
+  const n={x:level.player.x+dx,y:level.player.y+dy},k=n.x+","+n.y;
+  if(n.x<0||n.y<0||n.x>=COLS||n.y>=ROWS)return "wall";
+  if(level.walls.has(k))return "wall";
+  if(level.door&&!level.door.open&&n.x===level.door.x&&n.y===level.door.y)return "door";
+  level.player=n;
+  if(level.startedAt===null)level.startedAt=nowMs();
+  if(level.hazards.has(k))return hit(level,"hazard");
+  // Walking into an enemy hurts too, not just being walked into.
+  if(nowMs()>=level.invulnerableUntil&&level.enemies.some(e=>e.x===n.x&&e.y===n.y))
+    return hit(level,"enemy");
+  let event="move";
+  for(const s of level.stars)if(!s.got&&s.x===n.x&&s.y===n.y){s.got=true;event="star";}
+  if(level.key&&!level.key.got&&level.key.x===n.x&&level.key.y===n.y){
+    level.key.got=true;if(level.door)level.door.open=true;event="key";
+  }
+  if(n.x===GOAL.x&&n.y===GOAL.y&&level.stars.every(s=>s.got)&&(!level.key||level.key.got)){
+    level.won=true;level.finishedAt=nowMs();
+    level.elapsedMs=level.startedAt===null?0:Math.max(0,level.finishedAt-level.startedAt);
+    return "win";
+  }
+  return event;
+}
+function stepEnemies(level){
+  let result=null;
+  for(const e of level.enemies){
+    e.tick++;
+    const blocked=(x,y)=>x<=0||x>=COLS-1||y<=0||y>=ROWS-1||
+      level.walls.has(x+","+y)||level.hazards.has(x+","+y)||
+      (level.door&&!level.door.open&&x===level.door.x&&y===level.door.y);
+    let nx=e.x+e.dir;
+    if(blocked(nx,e.y)){e.dir*=-1;nx=e.x+e.dir;}
+    if(!blocked(nx,e.y))e.x=nx;
+    if(e.x===level.player.x&&e.y===level.player.y&&nowMs()>=level.invulnerableUntil&&!level.won)
+      result=hit(level,"enemy");
+  }
+  return result;
+}
+
+/* ---------- Share links: encode the immutable snapshot, seed included ---------- */
+function simplifyStrokes(strokes){
+  // Applied once, before the snapshot is taken, so author and friend
+  // rasterize exactly the same points.
+  return (strokes||[]).map(s=>{
+    const pts=[];
+    for(const p of s.points){
+      const q={x:Math.round(p.x),y:Math.round(p.y)};
+      if(!pts.length||Math.hypot(q.x-pts[pts.length-1].x,q.y-pts[pts.length-1].y)>=4)pts.push(q);
+    }
+    const last=s.points[s.points.length-1];
+    if(last){const q={x:Math.round(last.x),y:Math.round(last.y)};
+      if(!pts.length||pts[pts.length-1].x!==q.x||pts[pts.length-1].y!==q.y)pts.push(q);}
+    return {type:s.type,points:pts};
+  }).filter(s=>s.points.length);
+}
+function encodeShare(specOrStrokes,ruleText,seed){
+  const spec=Array.isArray(specOrStrokes)
+    ?{strokes:specOrStrokes,ruleText:ruleText||"",seed:seed??1234567,config:compileRules(ruleText||"").config}
+    :specOrStrokes;
+  const payload={v:1,seed:(spec.seed??1234567)>>>0,r:spec.ruleText||"",
+    c:spec.config||compileRules(spec.ruleText||"").config,
+    s:(spec.strokes||[]).map(s=>({t:s.type==="hazard"?1:0,p:s.points.map(p=>[Math.round(p.x),Math.round(p.y)])}))};
+  const json=JSON.stringify(payload);
+  return btoa(unescape(encodeURIComponent(json))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+}
+function decodeShare(code){
+  const b64=String(code).replace(/-/g,"+").replace(/_/g,"/");
+  const data=JSON.parse(decodeURIComponent(escape(atob(b64))));
+  if(!data||!Array.isArray(data.s))throw new Error("bad share payload");
+  const strokes=data.s.slice(0,200).map(s=>({type:s.t?"hazard":"wall",
+    points:(Array.isArray(s.p)?s.p:[]).slice(0,2000).map(p=>({x:+p[0]||0,y:+p[1]||0}))}));
+  return {v:data.v||0,strokes,rules:data.r||"",ruleText:data.r||"",
+    seed:(data.seed??1234567)>>>0,
+    config:data.c?validateConfig(data.c):compileRules(data.r||"").config};
+}
+
+
+/* ---------- Templates & daily challenge (pure, testable) ---------- */
+function strokeLine(x1,y1,x2,y2,type){const pts=[];const n=Math.max(2,Math.ceil(Math.hypot(x2-x1,y2-y1)/12));
+  for(let i=0;i<=n;i++)pts.push({x:x1+(x2-x1)*i/n,y:y1+(y2-y1)*i/n});return{type:type||"wall",points:pts};}
+function templateStrokes(name){
+  if(name==="spiral")return[
+    strokeLine(120,90,600,90),strokeLine(600,90,600,390),strokeLine(600,390,180,390),
+    strokeLine(180,390,180,150),strokeLine(180,150,510,150),strokeLine(510,150,510,330),
+    strokeLine(510,330,270,330),strokeLine(270,330,270,210,"hazard")];
+  if(name==="zigzag")return[
+    strokeLine(90,120,450,120),strokeLine(270,240,630,240),strokeLine(90,360,450,360),
+    strokeLine(450,120,450,180,"hazard"),strokeLine(270,300,270,360,"hazard")];
+  if(name==="fortress")return[
+    strokeLine(210,60,210,300),strokeLine(210,300,420,300),strokeLine(510,180,510,420),
+    strokeLine(330,180,630,180),strokeLine(90,420,360,420),strokeLine(360,90,360,210,"hazard")];
+  return[ // example
+    strokeLine(150,30,150,330),strokeLine(150,330,360,330),strokeLine(300,90,300,450),
+    strokeLine(450,30,450,300),strokeLine(450,300,630,300),strokeLine(570,150,570,450),
+    strokeLine(210,180,390,180,"hazard"),strokeLine(90,420,240,420)];
+}
+function dailySeed(dateStr){
+  let h=2166136261>>>0;const t="doodlecade:"+dateStr;
+  for(let i=0;i<t.length;i++){h^=t.charCodeAt(i);h=Math.imul(h,16777619)>>>0;}
+  return h>>>0;
+}
+function dailyChallenge(dateStr){
+  const names=["spiral","zigzag","fortress","example"];
+  const seed=dailySeed(dateStr);
+  const name=names[seed%names.length];
+  return{date:dateStr,seed,template:name,
+    ruleText:"Collect 5 stars, avoid 2 enemies, don't touch the red lines, get the key to open the door, normal speed",
+    strokes:templateStrokes(name)};
+}
+
+if(typeof module!=="undefined"&&module.exports){
+  module.exports={compileRules,validateConfig,parseRules,rasterize,reachable,safeReachable,
+    buildLevel,tryMove,stepEnemies,hit,elapsedMs,encodeShare,decodeShare,simplifyStrokes,templateStrokes,dailySeed,dailyChallenge,
+    COLS,ROWS,START,GOAL,SPEEDS};
+}
+
+/* ---------- Browser UI ---------- */
+if(typeof document!=="undefined"){
+const $=id=>document.getElementById(id);
+const sketch=$("sketch"),game=$("game"),sctx=sketch.getContext("2d"),gctx=game.getContext("2d");
+let strokes=[],current=null,brush="wall",level=null,gameSpec=null,dirty=false;
+let heldDirs=[],lastPlayerMove=0,lastEnemyMove=0,rafId=null;
+const clone=o=>JSON.parse(JSON.stringify(o));
+const DIRS={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]};
+
+function markDirty(){
+  if(!gameSpec)return;
+  dirty=true;
+  $("dirty").textContent="⚠️ Unapplied changes — the game and share link still show the last generated version. Press “Make my game” to apply.";
+}
+function clearDirty(){dirty=false;$("dirty").textContent="";}
+
+function drawSketch(){
+  sctx.clearRect(0,0,720,480);
+  sctx.strokeStyle="#1d1d42";sctx.lineWidth=1;
+  for(let x=0;x<=COLS;x++){sctx.beginPath();sctx.moveTo(x*CELL,0);sctx.lineTo(x*CELL,480);sctx.stroke();}
+  for(let y=0;y<=ROWS;y++){sctx.beginPath();sctx.moveTo(0,y*CELL);sctx.lineTo(720,y*CELL);sctx.stroke();}
+  sctx.font="24px serif";sctx.fillText("🟢",START.x*CELL+3,START.y*CELL+24);sctx.fillText("🏁",GOAL.x*CELL+2,GOAL.y*CELL+24);
+  for(const s of strokes.concat(current?[current]:[])){
+    sctx.strokeStyle=s.type==="hazard"?"#ff4d5e":"#2ee6ff";sctx.lineWidth=13;sctx.lineCap="round";sctx.lineJoin="round";
+    sctx.shadowColor=sctx.strokeStyle;sctx.shadowBlur=12;
+    if(s.points.length===1){sctx.fillStyle=sctx.strokeStyle;sctx.beginPath();
+      sctx.arc(s.points[0].x,s.points[0].y,7,0,7);sctx.fill();}
+    else{sctx.beginPath();
+      s.points.forEach((p,i)=>i?sctx.lineTo(p.x,p.y):sctx.moveTo(p.x,p.y));sctx.stroke();}
+    sctx.shadowBlur=0;
+  }
+}
+function pos(e){const r=sketch.getBoundingClientRect();return{x:(e.clientX-r.left)*720/r.width,y:(e.clientY-r.top)*480/r.height};}
+function eraseAt(p){strokes=strokes.filter(s=>!s.points.some(q=>Math.hypot(q.x-p.x,q.y-p.y)<28));}
+sketch.addEventListener("pointerdown",e=>{sketch.setPointerCapture(e.pointerId);const p=pos(e);
+  if(brush==="erase"){eraseAt(p);drawSketch();markDirty();return;}
+  current={type:brush,points:[p]};drawSketch();});
+sketch.addEventListener("pointermove",e=>{
+  if(brush==="erase"&&e.buttons){eraseAt(pos(e));drawSketch();markDirty();return;}
+  if(!current)return;current.points.push(pos(e));drawSketch();});
+sketch.addEventListener("pointerup",()=>{if(current&&current.points.length>=1){strokes.push(current);markDirty();}current=null;drawSketch();});
+sketch.addEventListener("pointercancel",()=>{current=null;drawSketch();});
+
+function setBrush(b,btn){brush=b;document.querySelectorAll("#brushWall,#brushHazard,#brushErase").forEach(x=>x.classList.remove("active"));btn.classList.add("active");}
+$("brushWall").onclick=e=>setBrush("wall",e.target);
+$("brushHazard").onclick=e=>setBrush("hazard",e.target);
+$("brushErase").onclick=e=>setBrush("erase",e.target);
+$("clear").onclick=()=>{strokes=[];drawSketch();markDirty();};
+$("example").onclick=()=>{strokes=exampleStrokes();drawSketch();makeGame();};
+document.querySelectorAll("[data-template]").forEach(b=>b.onclick=()=>{
+  strokes=templateStrokes(b.dataset.template);drawSketch();makeGame();
+  $("status").textContent="✏️ Template loaded — erase or draw over it to make it yours, then press “Make my game”.";
+});
+$("daily").onclick=()=>{
+  const d=new Date(),dateStr=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+  const ch=dailyChallenge(dateStr);
+  strokes=ch.strokes;$("rules").value=ch.ruleText;drawSketch();
+  startFromSpec({v:1,seed:ch.seed,strokes:simplifyStrokes(strokes),ruleText:ch.ruleText,config:compileRules(ch.ruleText).config});
+  clearDirty();
+  $("status").textContent="📅 Today's challenge ("+dateStr+") — same maze, rules and seed for everyone today. Beat it and copy your result!";
+  game.focus({preventScroll:true});
+};
+document.querySelectorAll("[data-rule]").forEach(b=>b.onclick=()=>{$("rules").value=b.dataset.rule;makeGame();});
+$("rules").addEventListener("input",markDirty);
+
+function exampleStrokes(){return templateStrokes("example");}
+
+function drawGame(){
+  const now=nowMs();
+  gctx.clearRect(0,0,720,480);
+  if(!level){gctx.fillStyle="#a7a7c9";gctx.font="700 24px system-ui";gctx.fillText("Your game will appear here ✨",190,245);return;}
+  for(let y=0;y<ROWS;y++)for(let x=0;x<COLS;x++){
+    const k=x+","+y;
+    if(level.walls.has(k)){gctx.fillStyle="#23235c";gctx.fillRect(x*CELL+1,y*CELL+1,CELL-2,CELL-2);
+      gctx.strokeStyle="#2ee6ff55";gctx.strokeRect(x*CELL+1.5,y*CELL+1.5,CELL-3,CELL-3);}
+    else if(level.hazards.has(k)){gctx.fillStyle="#ff4d5e33";gctx.fillRect(x*CELL,y*CELL,CELL,CELL);
+      gctx.strokeStyle="#ff4d5e";gctx.beginPath();gctx.moveTo(x*CELL+4,y*CELL+26);gctx.lineTo(x*CELL+26,y*CELL+4);gctx.stroke();}
+  }
+  gctx.font="23px serif";
+  gctx.fillText(level.door&&!level.door.open?"🚪":"🏁",GOAL.x*CELL+2,GOAL.y*CELL+24);
+  for(const s of level.stars)if(!s.got)gctx.fillText("⭐",s.x*CELL+2,s.y*CELL+24);
+  if(level.key&&!level.key.got)gctx.fillText("🗝️",level.key.x*CELL+2,level.key.y*CELL+24);
+  for(const e of level.enemies)gctx.fillText("👾",e.x*CELL+2,e.y*CELL+24);
+  const blinking=now<level.invulnerableUntil&&Math.floor(now/110)%2===0;
+  gctx.globalAlpha=blinking?0.35:1;
+  gctx.shadowColor="#51ff9e";gctx.shadowBlur=16;
+  gctx.fillStyle="#51ff9e";gctx.beginPath();gctx.arc(level.player.x*CELL+15,level.player.y*CELL+15,11,0,7);gctx.fill();gctx.shadowBlur=0;
+  gctx.fillStyle="#062b18";gctx.beginPath();gctx.arc(level.player.x*CELL+11,level.player.y*CELL+12,2,0,7);gctx.arc(level.player.x*CELL+19,level.player.y*CELL+12,2,0,7);gctx.fill();
+  gctx.globalAlpha=1;
+  if(now<level.flashUntil){gctx.fillStyle="#ff4d5e44";gctx.fillRect(0,0,720,480);}
+  if(level.won){gctx.fillStyle="#070812cc";gctx.fillRect(0,0,720,480);gctx.fillStyle="#ffe45e";
+    gctx.font="900 54px system-ui";gctx.textAlign="center";gctx.fillText("🎉 YOU WIN!",360,225);
+    gctx.fillStyle="#fff";gctx.font="700 22px system-ui";
+    gctx.fillText("You beat your own doodle in "+(level.elapsedMs/1000).toFixed(1)+"s · "+level.hits+" hits",360,270);gctx.textAlign="left";}
+  $("score").textContent=level.stars.filter(s=>s.got).length+"/"+level.stars.length;
+  $("keyState").textContent=level.key?(level.key.got?"got it":"find it"):"not needed";
+  $("hits").textContent=level.hits;
+  $("time").textContent=(elapsedMs(level,now)/1000).toFixed(1)+"s";
+}
+function showFeedback(){
+  const r=level.rules,a=level.actual;
+  $("recognized").textContent=level.recognized.length
+    ?"👂 Recognized: "+level.recognized.join(" · "):"👂 Recognized: default rules";
+  let applied="✅ In this level: "+a.stars+" star"+(a.stars===1?"":"s")+" · "+a.enemies+" enem"+(a.enemies===1?"y":"ies")+
+    " · "+(r.hazard?"danger lines hurt":"no danger lines")+" · "+(a.key?"key unlocks the exit":"exit open")+
+    " · "+r.speedLabel+" speed";
+  if(a.stars<r.stars||a.enemies<r.enemies)applied+=" (sketch left room for fewer than requested)";
+  if(level.carved)applied+=" · carved "+level.carved+" cell"+(level.carved===1?"":"s")+" to keep it beatable";
+  if(level.generationError)applied+=" · ⚠️ "+level.generationError;
+  $("applied").textContent=applied;
+  $("unsupported").textContent=level.unsupported.length
+    ?"🚧 Not supported yet: "+level.unsupported.join(", ")+" — those parts were ignored, everything else applies.":"";
+}
+function startFromSpec(spec){
+  gameSpec=clone(spec);
+  level=buildLevel(clone(gameSpec.strokes),clone(gameSpec.config),gameSpec.seed);
+  // Re-attach feedback text (config-only build has none).
+  const compiled=compileRules(gameSpec.ruleText||"");
+  level.recognized=compiled.recognized;level.unsupported=compiled.unsupported;
+  heldDirs=[];lastPlayerMove=0;lastEnemyMove=nowMs();
+  $("time").textContent="0.0s";
+  $("status").textContent="Go! Collect the stars and reach the flag.";
+  $("status").className="status";
+  showFeedback();updateShareLink();drawSketch();drawGame();
+  if(!rafId)rafId=requestAnimationFrame(loop);
+}
+function makeGame(){
+  if(!strokes.length)strokes=exampleStrokes();
+  const ruleText=$("rules").value;
+  const seed=(typeof crypto!=="undefined"&&crypto.getRandomValues)
+    ?crypto.getRandomValues(new Uint32Array(1))[0]:Date.now()%100000000;
+  startFromSpec({v:1,seed,strokes:simplifyStrokes(strokes),ruleText,config:compileRules(ruleText).config});
+  clearDirty();
+  game.focus({preventScroll:true});
+}
+function replay(){if(gameSpec)startFromSpec(gameSpec);else makeGame();}
+function shuffle(){
+  if(!gameSpec)return makeGame();
+  const spec=clone(gameSpec);
+  spec.seed=(typeof crypto!=="undefined"&&crypto.getRandomValues)
+    ?crypto.getRandomValues(new Uint32Array(1))[0]:(Date.now()%100000000);
+  startFromSpec(spec);
+}
+function handleResult(res){
+  if(res==="hit")$("status").textContent=level.lastHitReason==="enemy"
+    ?"👾 Caught by an enemy! Back to start.":"💥 Ouch! Danger line — back to start.";
+  else if(res==="door")$("status").textContent="🚪 Locked. Find the key first.";
+  else if(res==="key")$("status").textContent="🗝️ Key got — the exit is open!";
+  else if(res==="win"){$("status").textContent="🎉 You win in "+(level.elapsedMs/1000).toFixed(1)+"s! Share it and challenge a friend.";$("status").className="status win";}
+  else if(level.stars.length&&level.stars.every(s=>s.got))$("status").textContent="⭐ All stars! Head for the flag.";
+}
+function move(dx,dy){if(!level)makeGame();handleResult(tryMove(level,dx,dy));drawGame();}
+function loop(){
+  rafId=requestAnimationFrame(loop);
+  if(!level||level.won){if(level)drawGame();return;}
+  const now=nowMs();
+  if(heldDirs.length&&now-lastPlayerMove>=level.rules.playerMoveMs){
+    const d=DIRS[heldDirs[heldDirs.length-1]];
+    lastPlayerMove=now;handleResult(tryMove(level,d[0],d[1]));
+  }
+  if(level.enemies.length&&now-lastEnemyMove>=level.rules.enemyMoveMs){
+    lastEnemyMove=now;
+    const res=stepEnemies(level);
+    if(res)handleResult(res);
+  }
+  drawGame();
+}
+const KEYMAP={ArrowUp:"up",KeyW:"up",ArrowDown:"down",KeyS:"down",ArrowLeft:"left",KeyA:"left",ArrowRight:"right",KeyD:"right"};
+document.addEventListener("keydown",e=>{
+  const dir=KEYMAP[e.code];
+  if(!dir)return;
+  if(/TEXTAREA|INPUT/.test(document.activeElement.tagName))return;
+  e.preventDefault();
+  if(!heldDirs.includes(dir)){heldDirs.push(dir);lastPlayerMove=0;}
+});
+document.addEventListener("keyup",e=>{
+  const dir=KEYMAP[e.code];
+  if(dir)heldDirs=heldDirs.filter(d=>d!==dir);
+});
+function clearInput(){heldDirs=[];lastEnemyMove=nowMs();}
+window.addEventListener("blur",clearInput);
+document.addEventListener("visibilitychange",()=>{if(document.hidden)clearInput();else lastEnemyMove=nowMs();});
+document.querySelectorAll("[data-dir]").forEach(b=>{
+  const dir=b.dataset.dir;
+  const start=e=>{e.preventDefault();try{b.setPointerCapture(e.pointerId);}catch(_){}
+    if(!heldDirs.includes(dir)){heldDirs.push(dir);lastPlayerMove=0;}};
+  const stop=()=>{heldDirs=heldDirs.filter(d=>d!==dir);};
+  b.addEventListener("pointerdown",start);
+  b.addEventListener("pointerup",stop);
+  b.addEventListener("pointercancel",stop);
+  b.addEventListener("lostpointercapture",stop);
+});
+$("make").onclick=makeGame;
+$("restart").onclick=replay;
+$("shuffle").onclick=shuffle;
+function updateShareLink(){
+  if(!gameSpec)return;
+  $("shareLink").value=location.origin+location.pathname+"#g="+encodeShare(gameSpec);
+}
+$("shareBtn").onclick=async()=>{
+  if(!gameSpec)makeGame();
+  updateShareLink();
+  history.replaceState(null,"","#g="+encodeShare(gameSpec));
+  try{await navigator.clipboard.writeText($("shareLink").value);
+    $("status").textContent="🔗 Share link copied! Friends get this exact level.";}
+  catch(e){$("shareLink").select();document.execCommand("copy");
+    $("status").textContent="🔗 Share link ready to copy.";}
+};
+
+$("resultBtn").onclick=async()=>{
+  if(!gameSpec)makeGame();
+  updateShareLink();
+  const t=level&&level.won?("I beat my Doodlecade level in "+(level.elapsedMs/1000).toFixed(1)+"s with "+level.hits+" hits! ")
+    :"Try my Doodlecade level! ";
+  const text=t+"Draw it. Say the rules. Play it. "+$("shareLink").value;
+  try{await navigator.clipboard.writeText(text);$("status").textContent="📋 Result copied — paste it anywhere to challenge a friend.";}
+  catch(e){$("shareLink").select();document.execCommand("copy");$("status").textContent="📋 Share link ready to copy.";}
+};
+$("cardBtn").onclick=()=>{
+  if(!gameSpec)makeGame();
+  drawGame();
+  const c=document.createElement("canvas");c.width=1200;c.height=630;
+  const x=c.getContext("2d");
+  x.fillStyle="#0b0b22";x.fillRect(0,0,1200,630);
+  x.fillStyle="#fff";x.font="900 64px system-ui";x.fillText("Doodlecade",56,96);
+  x.font="700 34px system-ui";x.fillStyle="#2ee6ff";x.fillText("Draw it. Say the rules. Play it.",56,148);
+  x.font="500 26px system-ui";x.fillStyle="#cfcfe8";
+  const rules=(gameSpec.ruleText||"").slice(0,64);
+  x.fillText(rules,56,196);
+  if(level&&level.won){x.fillStyle="#ffe45e";x.font="800 32px system-ui";
+    x.fillText("🏆 "+(level.elapsedMs/1000).toFixed(1)+"s · "+level.hits+" hits",56,248);}
+  x.drawImage(game,56,280,720,320);
+  x.fillStyle="#a7a7c9";x.font="500 24px system-ui";
+  x.fillText("Same link = same level. Can you beat it?",800,560);
+  const a=document.createElement("a");a.download="doodlecade-card.png";a.href=c.toDataURL("image/png");a.click();
+  $("status").textContent="🖼️ Share card downloaded.";
+};
+$("mic").onclick=()=>{
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){$("unsupported").textContent="🎙️ Voice input is not supported in this browser — type your rules instead.";$("rules").focus();return;}
+  const rec=new SR();rec.lang="en-US";rec.interimResults=false;
+  $("recognized").textContent="🎙️ Listening… say your rules.";
+  rec.onresult=e=>{$("rules").value=e.results[0][0].transcript;makeGame();};
+  rec.onerror=()=>{$("unsupported").textContent="🎙️ Could not hear that — type your rules instead.";};
+  rec.start();
+};
+
+let loadError=null;
+if(location.hash.startsWith("#g=")){
+  try{
+    const shared=decodeShare(location.hash.slice(3));
+    strokes=shared.strokes;$("rules").value=shared.ruleText||$("rules").value;
+    startFromSpec({v:1,seed:shared.seed,strokes:shared.strokes,
+      ruleText:shared.ruleText,config:shared.config});
+    $("status").textContent="🎯 A friend challenged you to this exact level. Go!";
+  }catch(e){loadError=e;strokes=exampleStrokes();drawSketch();makeGame();
+    $("status").textContent="⚠️ That share link looks broken, so here is the example level instead.";}
+}else{strokes=exampleStrokes();drawSketch();makeGame();}
+}
+</script>
+</body>
+</html>
