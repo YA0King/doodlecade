@@ -12,7 +12,12 @@
 <meta property="og:title" content="Doodlecade — Draw it. Say the rules. Play it.">
 <meta property="og:description" content="Sketch a maze, say the rules, and instantly play the game you just invented. Templates, daily challenge, and share links that reproduce the exact level.">
 <meta property="og:url" content="https://ya0king.github.io/doodlecade/">
-<meta name="twitter:card" content="summary">
+<meta property="og:image" content="https://ya0king.github.io/doodlecade/og.svg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Doodlecade — Draw it. Say the rules. Play it.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://ya0king.github.io/doodlecade/og.svg">
 <meta name="twitter:title" content="Doodlecade — Draw it. Say the rules. Play it.">
 <meta name="twitter:description" content="Sketch a maze, say the rules, and instantly play the game you just invented.">
 <style>
@@ -155,7 +160,7 @@ function compileRules(text){
 
   // Stars — negation / zero first, so "no stars" and "0 stars" really mean zero.
   let stars;
-  if(/\b(no|zero|without)\s+(stars?)\b|不要星|没有星|零颗星|0\s*颗星/.test(t)){stars=0;recognized.push("no stars");}
+  if(/\b(?:no|zero|without)\s+stars?\b|\b(?:do not|don't)\s+(?:collect|want|need)\s+(?:any\s+)?stars?\b|不要星|没有星|零颗星/.test(t)){stars=0;recognized.push("no stars");}
   else{
     const n=num(/(\d+)\s*(?:颗|个)?\s*(?:stars?|星星|星)/);
     if(n!==null){stars=n;recognized.push(n+" star"+(n===1?"":"s"));}
@@ -165,7 +170,7 @@ function compileRules(text){
 
   // Enemies — negation first.
   let enemies;
-  if(/\b(no|zero|without)\s+(enemies|enemy|monsters?)\b|不要敌人|没有敌人|无敌人|不要怪/.test(t)){enemies=0;recognized.push("no enemies");}
+  if(/\b(?:no|zero|without)\s+(?:enemies|enemy|monsters?)\b|\b(?:do not|don't)\s+(?:add|include|want|need)\s+(?:any\s+)?(?:enemies|enemy|monsters?)\b|不要敌人|没有敌人|无敌人|不要怪/.test(t)){enemies=0;recognized.push("no enemies");}
   else{
     const n=num(/(\d+)\s*(?:个|只)?\s*(?:enemies|enemy|monsters?|敌人|怪)/);
     if(n!==null){enemies=n;recognized.push(n+" enem"+(n===1?"y":"ies"));}
@@ -181,12 +186,12 @@ function compileRules(text){
 
   // Key / door — negation first.
   let key=false;
-  if(/\b(no|without)\s+(key|door|lock)\b|不要钥匙|没有钥匙|无钥匙|不要门/.test(t)){key=false;recognized.push("no key / door");}
+  if(/\b(?:no|without)\s+(?:a\s+)?(?:key|door|lock)\b|\b(?:do not|don't)\s+(?:need|want|require|use)\s+(?:a\s+)?(?:key|door|lock)\b|不要钥匙|没有钥匙|无钥匙|不需要钥匙|不用钥匙|不要门/.test(t)){key=false;recognized.push("no key / door");}
   else if(/key|door|lock|钥匙|开门/.test(t)){key=true;recognized.push("key unlocks the exit");}
 
   // Speed — negated speed first, so "not fast" never speeds anything up.
   let speedKey="normal";
-  const notFast=/\bnot\s+(too\s+)?fast\b|don't\s+make\s+it\s+fast|不要太快|别太快|不太快/.test(t);
+  const notFast=/\bnot\s+(?:too\s+)?(?:fast|quick|speedy)\b|don't\s+make\s+it\s+(?:fast|quick|speedy)|不要太快|别太快|不太快|不快/.test(t);
   const notSlow=/\bnot\s+(too\s+)?slow\b|不要太慢|别太慢/.test(t);
   if(/slow|relax|chill|慢一点|慢速|放松/.test(t)&&!notSlow){speedKey="slow";recognized.push("slow speed");}
   else if(notFast){speedKey="normal";recognized.push("not fast (normal speed)");}
@@ -506,7 +511,7 @@ document.querySelectorAll("[data-template]").forEach(b=>b.onclick=()=>{
   $("status").textContent="✏️ Template loaded — erase or draw over it to make it yours, then press “Make my game”.";
 });
 $("daily").onclick=()=>{
-  const d=new Date(),dateStr=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+  const dateStr=new Date().toISOString().slice(0,10); // UTC: same daily challenge worldwide
   const ch=dailyChallenge(dateStr);
   strokes=ch.strokes;$("rules").value=ch.ruleText;drawSketch();
   startFromSpec({v:1,seed:ch.seed,strokes:simplifyStrokes(strokes),ruleText:ch.ruleText,config:compileRules(ch.ruleText).config});
@@ -579,7 +584,6 @@ function startFromSpec(spec){
   if(!rafId)rafId=requestAnimationFrame(loop);
 }
 function makeGame(){
-  if(!strokes.length)strokes=exampleStrokes();
   const ruleText=$("rules").value;
   const seed=(typeof crypto!=="undefined"&&crypto.getRandomValues)
     ?crypto.getRandomValues(new Uint32Array(1))[0]:Date.now()%100000000;
@@ -612,7 +616,7 @@ function loop(){
     const d=DIRS[heldDirs[heldDirs.length-1]];
     lastPlayerMove=now;handleResult(tryMove(level,d[0],d[1]));
   }
-  if(level.enemies.length&&now-lastEnemyMove>=level.rules.enemyMoveMs){
+  if(level.startedAt!==null&&level.enemies.length&&now-lastEnemyMove>=level.rules.enemyMoveMs){
     lastEnemyMove=now;
     const res=stepEnemies(level);
     if(res)handleResult(res);
