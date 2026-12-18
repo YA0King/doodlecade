@@ -222,4 +222,22 @@ check("english negations are not inverted", () => {
   assert.strictEqual(D.compileRules("not quick").config.speedLabel, "normal");
 });
 
+
+check("share limits reject instead of silently truncating (201 strokes / 2001 points)", () => {
+  const one={type:"wall",points:[{x:10,y:10},{x:20,y:10}]};
+  const many=Array.from({length:201},()=>one);
+  assert.throws(()=>D.encodeShare(many,"collect 1 stars",0),/Too many strokes/);
+  const long=[{type:"wall",points:Array.from({length:2001},(_,i)=>({x:i%700,y:10}))}];
+  assert.throws(()=>D.encodeShare(long,"collect 1 stars",0),/too detailed/);
+  // a payload crafted past the limit is rejected on decode, not cropped
+  const payload={v:1,seed:0,r:"collect 1 stars",s:Array.from({length:201},()=>({t:0,p:[[10,10],[20,10]]}))};
+  const code=Buffer.from(JSON.stringify(payload),"utf8").toString("base64").replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+  assert.throws(()=>D.decodeShare(code),/too many strokes/);
+  // at-limit roundtrip still reproduces exactly
+  const ok=Array.from({length:200},()=>one);
+  const back=D.decodeShare(D.encodeShare(ok,"collect 1 stars",0));
+  assert.strictEqual(back.strokes.length,200);
+  assert.strictEqual(back.seed,0);
+});
+
 console.log(`\n${passed} tests passed`);

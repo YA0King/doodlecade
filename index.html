@@ -61,7 +61,8 @@ textarea{width:100%;min-height:86px;resize:vertical;border-radius:14px;border:1p
 .status{font-size:18px;font-weight:800;min-height:26px;margin-top:12px}.status.win{color:var(--yellow)}
 .share{display:flex;gap:8px;margin-top:12px}.share input{flex:1;min-width:0;border-radius:999px;border:1px solid var(--line);background:#090918;color:var(--muted);padding:10px 13px}
 footer{color:var(--muted);margin-top:34px;line-height:1.6}
-@media(max-width:860px){.grid,.steps{grid-template-columns:1fr}}
+@media(max-width:860px){.grid{grid-template-columns:1fr}.steps{display:none}h1{font-size:42px;margin-top:22px}.sub{font-size:16px}#play{scroll-margin-top:12px}}
+.tryRow{margin:18px 0 4px}
 </style>
 </head>
 <body>
@@ -69,6 +70,7 @@ footer{color:var(--muted);margin-top:34px;line-height:1.6}
 <header><div class="logo">Doodle<span>cade</span></div><div class="badge">Built for GPT-6.3 Astra Challenge · Dec 18 launch</div></header>
 <h1><span class="a">Draw it.</span><br><span class="b">Say the rules.</span><br><span class="c">Play it.</span></h1>
 <p class="sub">Sketch a maze below, describe how it should play, and Doodlecade turns your doodle into a playable arcade game in seconds. No code. Just a sketch and a sentence.</p>
+<div class="tryRow"><button id="tryDemo" class="primary">▶ Play a sample game</button></div>
 
 <section class="steps" aria-label="How it works">
 <div class="step"><b>1</b><h3>Draw the maze</h3><p>Use your mouse or finger. Cyan lines become walls, red lines become danger. Walls win where lines overlap.</p></div>
@@ -112,7 +114,7 @@ footer{color:var(--muted);margin-top:34px;line-height:1.6}
 </div>
 </section>
 
-<section class="card">
+<section class="card" id="play">
 <h2>3 · Play</h2><p class="hint">Collect every star, grab the key if your rules ask for one, then reach the flag. The timer starts on your first move.</p>
 <canvas id="game" width="720" height="480" tabindex="0" aria-label="Playable game canvas. Use arrow keys or WASD to move."></canvas>
 <div class="hud"><span>⭐ Stars <b id="score">0/0</b></span><span>🗝️ Key <b id="keyState">—</b></span><span>💀 Hits <b id="hits">0</b></span><span>⏱️ Time <b id="time">0.0s</b></span></div>
@@ -396,10 +398,21 @@ function simplifyStrokes(strokes){
     return {type:s.type,points:pts};
   }).filter(s=>s.points.length);
 }
+const MAX_STROKES=200, MAX_POINTS_PER_STROKE=2000, MAX_TOTAL_POINTS=12000;
+function assertSketchLimits(strokes){
+  const list=strokes||[]; let total=0;
+  if(list.length>MAX_STROKES)throw new Error("Too many strokes ("+list.length+"/"+MAX_STROKES+") — erase some lines before generating, so your share link reproduces the exact level.");
+  for(const st of list){
+    const n=(st.points||[]).length; total+=n;
+    if(n>MAX_POINTS_PER_STROKE)throw new Error("One line is too detailed ("+n+"/"+MAX_POINTS_PER_STROKE+" points) — erase and redraw it shorter, so your share link reproduces the exact level.");
+  }
+  if(total>MAX_TOTAL_POINTS)throw new Error("Sketch is too detailed ("+total+"/"+MAX_TOTAL_POINTS+" points) — erase some lines before generating, so your share link reproduces the exact level.");
+}
 function encodeShare(specOrStrokes,ruleText,seed){
   const spec=Array.isArray(specOrStrokes)
     ?{strokes:specOrStrokes,ruleText:ruleText||"",seed:seed??1234567,config:compileRules(ruleText||"").config}
     :specOrStrokes;
+  assertSketchLimits(spec.strokes||[]);
   const payload={v:1,seed:(spec.seed??1234567)>>>0,r:spec.ruleText||"",
     c:spec.config||compileRules(spec.ruleText||"").config,
     s:(spec.strokes||[]).map(s=>({t:s.type==="hazard"?1:0,p:s.points.map(p=>[Math.round(p.x),Math.round(p.y)])}))};
@@ -410,8 +423,11 @@ function decodeShare(code){
   const b64=String(code).replace(/-/g,"+").replace(/_/g,"/");
   const data=JSON.parse(decodeURIComponent(escape(atob(b64))));
   if(!data||!Array.isArray(data.s))throw new Error("bad share payload");
-  const strokes=data.s.slice(0,200).map(s=>({type:s.t?"hazard":"wall",
-    points:(Array.isArray(s.p)?s.p:[]).slice(0,2000).map(p=>({x:+p[0]||0,y:+p[1]||0}))}));
+  if(data.s.length>MAX_STROKES)throw new Error("share payload has too many strokes");
+  const strokes=data.s.map(s=>{
+    if(!Array.isArray(s.p)||s.p.length>MAX_POINTS_PER_STROKE)throw new Error("share payload line too detailed");
+    return {type:s.t?"hazard":"wall",points:s.p.map(p=>({x:+p[0]||0,y:+p[1]||0}))};});
+  assertSketchLimits(strokes);
   return {v:data.v||0,strokes,rules:data.r||"",ruleText:data.r||"",
     seed:(data.seed??1234567)>>>0,
     config:data.c?validateConfig(data.c):compileRules(data.r||"").config};
@@ -453,7 +469,7 @@ function dailyChallenge(dateStr){
 
 if(typeof module!=="undefined"&&module.exports){
   module.exports={compileRules,validateConfig,parseRules,rasterize,reachable,safeReachable,
-    buildLevel,tryMove,stepEnemies,hit,elapsedMs,encodeShare,decodeShare,simplifyStrokes,templateStrokes,dailySeed,dailyChallenge,
+    buildLevel,tryMove,stepEnemies,hit,elapsedMs,encodeShare,decodeShare,simplifyStrokes,templateStrokes,dailySeed,dailyChallenge,assertSketchLimits,MAX_STROKES,MAX_POINTS_PER_STROKE,MAX_TOTAL_POINTS,
     COLS,ROWS,START,GOAL,SPEEDS};
 }
 
@@ -505,9 +521,9 @@ $("brushWall").onclick=e=>setBrush("wall",e.target);
 $("brushHazard").onclick=e=>setBrush("hazard",e.target);
 $("brushErase").onclick=e=>setBrush("erase",e.target);
 $("clear").onclick=()=>{strokes=[];drawSketch();markDirty();};
-$("example").onclick=()=>{strokes=exampleStrokes();drawSketch();makeGame();};
+$("example").onclick=()=>{strokes=exampleStrokes();drawSketch();makeGame(true);};
 document.querySelectorAll("[data-template]").forEach(b=>b.onclick=()=>{
-  strokes=templateStrokes(b.dataset.template);drawSketch();makeGame();
+  strokes=templateStrokes(b.dataset.template);drawSketch();makeGame(true);
   $("status").textContent="✏️ Template loaded — erase or draw over it to make it yours, then press “Make my game”.";
 });
 $("daily").onclick=()=>{
@@ -517,9 +533,9 @@ $("daily").onclick=()=>{
   startFromSpec({v:1,seed:ch.seed,strokes:simplifyStrokes(strokes),ruleText:ch.ruleText,config:compileRules(ch.ruleText).config});
   clearDirty();
   $("status").textContent="📅 Today's challenge ("+dateStr+") — same maze, rules and seed for everyone today. Beat it and copy your result!";
-  game.focus({preventScroll:true});
+  revealGame();
 };
-document.querySelectorAll("[data-rule]").forEach(b=>b.onclick=()=>{$("rules").value=b.dataset.rule;makeGame();});
+document.querySelectorAll("[data-rule]").forEach(b=>b.onclick=()=>{$("rules").value=b.dataset.rule;makeGame(true);});
 $("rules").addEventListener("input",markDirty);
 
 function exampleStrokes(){return templateStrokes("example");}
@@ -583,13 +599,21 @@ function startFromSpec(spec){
   showFeedback();updateShareLink();drawSketch();drawGame();
   if(!rafId)rafId=requestAnimationFrame(loop);
 }
-function makeGame(){
+function revealGame(){
+  const play=$("play"); if(play)play.scrollIntoView({behavior:"smooth",block:"start"});
+  game.focus({preventScroll:true});
+}
+function makeGame(reveal){
   const ruleText=$("rules").value;
   const seed=(typeof crypto!=="undefined"&&crypto.getRandomValues)
     ?crypto.getRandomValues(new Uint32Array(1))[0]:Date.now()%100000000;
-  startFromSpec({v:1,seed,strokes:simplifyStrokes(strokes),ruleText,config:compileRules(ruleText).config});
+  const simplified=simplifyStrokes(strokes);
+  try{assertSketchLimits(simplified);}
+  catch(e){$("status").textContent="⚠️ "+e.message;$("dirty").textContent="⚠️ "+e.message;return false;}
+  startFromSpec({v:1,seed,strokes:simplified,ruleText,config:compileRules(ruleText).config});
   clearDirty();
-  game.focus({preventScroll:true});
+  if(reveal)revealGame(); else game.focus({preventScroll:true});
+  return true;
 }
 function replay(){if(gameSpec)startFromSpec(gameSpec);else makeGame();}
 function shuffle(){
@@ -648,7 +672,8 @@ document.querySelectorAll("[data-dir]").forEach(b=>{
   b.addEventListener("pointercancel",stop);
   b.addEventListener("lostpointercapture",stop);
 });
-$("make").onclick=makeGame;
+$("make").onclick=()=>makeGame(true);
+$("tryDemo").onclick=()=>{if(!level)makeGame(false);revealGame();};
 $("restart").onclick=replay;
 $("shuffle").onclick=shuffle;
 function updateShareLink(){
@@ -698,7 +723,7 @@ $("mic").onclick=()=>{
   if(!SR){$("unsupported").textContent="🎙️ Voice input is not supported in this browser — type your rules instead.";$("rules").focus();return;}
   const rec=new SR();rec.lang="en-US";rec.interimResults=false;
   $("recognized").textContent="🎙️ Listening… say your rules.";
-  rec.onresult=e=>{$("rules").value=e.results[0][0].transcript;makeGame();};
+  rec.onresult=e=>{$("rules").value=e.results[0][0].transcript;makeGame(true);};
   rec.onerror=()=>{$("unsupported").textContent="🎙️ Could not hear that — type your rules instead.";};
   rec.start();
 };
